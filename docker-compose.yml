@@ -1,0 +1,53 @@
+services:
+  orchestrator:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      APP_ENV: docker
+      DATABASE_URL: postgresql+psycopg://quant:quant@postgres:5432/quant_mvp
+      REDIS_URL: redis://redis:6379/0
+      MARKET_DATA_DIR: /app/data/market
+      STRATEGY_DIR: /app/freqtrade/user_data/strategies
+      FREQTRADE_CONFIG: /app/freqtrade/user_data/config.dryrun.json
+      ENABLE_LIVE_LLM: "false"
+      RUN_REAL_FREQTRADE: "false"
+    volumes:
+      - ./data:/app/data
+      - ./freqtrade/user_data:/app/freqtrade/user_data
+    depends_on:
+      - postgres
+      - redis
+
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: quant_mvp
+      POSTGRES_USER: quant
+      POSTGRES_PASSWORD: quant
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+
+  freqtrade:
+    image: freqtradeorg/freqtrade:stable
+    profiles: ["freqtrade"]
+    volumes:
+      - ./freqtrade/user_data:/freqtrade/user_data
+    command:
+      - trade
+      - --config
+      - /freqtrade/user_data/config.dryrun.json
+      - --strategy-path
+      - /freqtrade/user_data/strategies
+      - --dry-run
+
+volumes:
+  postgres_data:
+
